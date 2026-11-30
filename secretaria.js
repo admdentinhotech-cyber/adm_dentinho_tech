@@ -1,5 +1,5 @@
 const app = document.getElementById("app");
-const supabaseClient = window.secretariaSupabaseClient;
+const supabaseClient = window.dentinhoSupabaseClient;
 
 let currentUserName = "";
 let pendingAccounts = [];
@@ -131,7 +131,6 @@ function renderPendingAccounts() {
           <select class="form-control" data-account-role="${escapeHtml(profile.id)}" aria-label="Papel para ${escapeHtml(profile.full_name || "conta")}">
             <option value="Aluno" ${profile.role === "Aluno" ? "selected" : ""}>Aluno</option>
             <option value="Professor" ${profile.role === "Professor" ? "selected" : ""}>Professor</option>
-            <option value="Secretario" ${profile.role === "Secretario" ? "selected" : ""}>Secretario</option>
           </select>
         </td>
         <td class="secretaria-actions">
