@@ -3,6 +3,7 @@ const supabaseClient = window.dentinhoSupabaseClient;
 
 let currentUserName = "";
 let pendingAccounts = [];
+let activeAccounts = [];
 
 function icon(name) {
   return `<i data-lucide="${name}"></i>`;
@@ -102,22 +103,23 @@ function renderLogin() {
   initIcons();
 }
 
-async function loadPendingAccounts() {
+async function loadSecretaryAccounts() {
   const { data, error } = await supabaseClient
     .from("profiles")
     .select("id, full_name, role, account_status, created_at")
-    .eq("account_status", "Pendente")
+    .in("role", ["Aluno", "Professor"])
     .order("created_at", { ascending: false });
 
   if (error) {
     return { ok: false, error: error.message };
   }
 
-  pendingAccounts = data || [];
+  pendingAccounts = (data || []).filter(profile => profile.account_status === "Pendente");
+  activeAccounts = (data || []).filter(profile => profile.account_status === "Aprovado");
   return { ok: true };
 }
 
-function renderPendingAccounts() {
+function renderSecretaryAccounts() {
   const rows = pendingAccounts.map(profile => {
     const createdAt = profile.created_at
       ? new Date(profile.created_at).toLocaleDateString("pt-BR")
@@ -139,6 +141,18 @@ function renderPendingAccounts() {
         </td>
       </tr>`;
   }).join("");
+  const activeRows = activeAccounts.map(profile => {
+    const createdAt = profile.created_at
+      ? new Date(profile.created_at).toLocaleDateString("pt-BR")
+      : "—";
+    return `
+      <tr>
+        <td>${escapeHtml(profile.full_name || "Sem nome")}</td>
+        <td>${profile.role === "Professor" ? "Professor(a)" : "Aluno(a)"}</td>
+        <td>${createdAt}</td>
+        <td><span class="status complete">Ativa</span></td>
+      </tr>`;
+  }).join("");
 
   app.innerHTML = `
     <div class="secretaria-shell">
@@ -154,8 +168,8 @@ function renderPendingAccounts() {
       </header>
       <main class="secretaria-content">
         <div class="page-heading">
-          <div><h1>Aprovação de cadastros</h1><p>Contas aguardando autorização da secretaria</p></div>
-          <button class="btn btn-outline" type="button" id="refreshAccounts">${icon("refresh-cw")} Atualizar</button>
+          <div><h1>Contas da escola</h1><p>Gerencie cadastros pendentes e consulte alunos e professores ativos</p></div>
+          <button class="btn btn-outline" type="button" id="refreshAccounts">${icon("refresh-cw")} Atualizar listas</button>
         </div>
         <section class="card">
           <div class="card-header"><h2>Cadastros pendentes</h2><strong>${pendingAccounts.length}</strong></div>
@@ -163,6 +177,15 @@ function renderPendingAccounts() {
             <table class="patient-table">
               <thead><tr><th>Nome</th><th>ID da conta</th><th>Cadastro</th><th>Papel</th><th>Ações</th></tr></thead>
               <tbody>${rows || `<tr><td colspan="5">Nenhum cadastro pendente</td></tr>`}</tbody>
+            </table>
+          </div>
+        </section>
+        <section class="card">
+          <div class="card-header"><h2>Alunos e professores ativos</h2><strong>${activeAccounts.length}</strong></div>
+          <div class="secretaria-table-wrap">
+            <table class="patient-table">
+              <thead><tr><th>Nome</th><th>Função</th><th>Cadastro</th><th>Status</th></tr></thead>
+              <tbody>${activeRows || `<tr><td colspan="4">Nenhuma conta ativa encontrada nesta escola</td></tr>`}</tbody>
             </table>
           </div>
         </section>
@@ -180,7 +203,7 @@ function renderPendingAccounts() {
     renderLogin();
   });
 
-  document.getElementById("refreshAccounts").addEventListener("click", refreshPendingAccounts);
+  document.getElementById("refreshAccounts").addEventListener("click", refreshSecretaryAccounts);
 
   document.querySelectorAll("[data-approve-account]").forEach(button => {
     button.addEventListener("click", () => reviewAccount(button, true));
@@ -192,13 +215,13 @@ function renderPendingAccounts() {
   initIcons();
 }
 
-async function refreshPendingAccounts() {
-  const result = await loadPendingAccounts();
+async function refreshSecretaryAccounts() {
+  const result = await loadSecretaryAccounts();
   if (!result.ok) {
-    showToast(`Erro ao carregar cadastros: ${result.error}`);
+    showToast(`Erro ao carregar contas da escola: ${result.error}`);
     return;
   }
-  renderPendingAccounts();
+  renderSecretaryAccounts();
 }
 
 async function reviewAccount(button, approved) {
@@ -218,19 +241,20 @@ async function reviewAccount(button, approved) {
     return;
   }
 
-  const result = await loadPendingAccounts();
+  const result = await loadSecretaryAccounts();
   if (!result.ok) {
-    showToast(`Cadastro atualizado, mas houve um erro ao atualizar a lista: ${result.error}`);
+    showToast(`Cadastro atualizado, mas houve um erro ao atualizar as contas: ${result.error}`);
     return;
   }
 
-  renderPendingAccounts();
+  renderSecretaryAccounts();
   showToast(approved ? "Cadastro aprovado." : "Cadastro rejeitado.");
 }
 
 function clearSecretarySession() {
   currentUserName = "";
   pendingAccounts = [];
+  activeAccounts = [];
 }
 
 async function activateSecretarySession(user) {
@@ -257,13 +281,13 @@ async function activateSecretarySession(user) {
   }
 
   currentUserName = profile.full_name || "Secretaria";
-  const result = await loadPendingAccounts();
+  const result = await loadSecretaryAccounts();
   if (!result.ok) {
-    renderPendingAccounts();
-    showToast(`Erro ao carregar cadastros: ${result.error}`);
+    renderSecretaryAccounts();
+    showToast(`Erro ao carregar contas da escola: ${result.error}`);
     return;
   }
-  renderPendingAccounts();
+  renderSecretaryAccounts();
 }
 
 async function initializeSecretaryPortal() {
